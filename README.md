@@ -60,6 +60,8 @@ the Mac's sound; the app only measures how loud it is and records nothing.
 LogoGlow doesn't update itself. Quit it, download the new version, and replace
 the one in Applications.
 
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
 ## Remove
 
 1. In the menu, untick **Launch at login**, click **Restore Apple defaults**,
