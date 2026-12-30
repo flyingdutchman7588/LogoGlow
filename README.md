@@ -68,6 +68,25 @@ swift run CoreTests    # checks, on a simulated logo
 scripts/build.sh       # makes build/LogoGlow.app
 ```
 
+## Feedback and suggestions
+
+Found a problem or have an idea? Open the
+[Issues](https://github.com/flyingdutchman7588/LogoGlow/issues) page and click
+**New issue**. You need a free GitHub account. For a problem, please include:
+
+- your MacBook model and macOS version (Apple menu > About This Mac)
+- the LogoGlow version (click **About** in its menu)
+- what you did, what you expected and what happened
+
+Issues can be seen by anyone who can see this page, so leave out anything
+private. Suggestions are welcome, but only the owner changes the app, and not
+every idea will be added.
+
+## Using this app
+
+LogoGlow is free to download and use. It's a personal project, provided as is,
+with no warranty or promise of support. You use it at your own risk.
+
 ## Credit
 
 The way macOS controls the logo was worked out by
