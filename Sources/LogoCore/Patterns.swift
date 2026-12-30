@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Mode: String, CaseIterable, Sendable {
-  case steady, breathe, pulse, heartbeat, battery, music
+  case steady, breathe, pulse, heartbeat, battery, music, morse
   public var title: String { rawValue.capitalized }
 }
 
@@ -22,7 +22,7 @@ public enum Patterns {
     case .pulse: return [Step(level, 0.5), Step(0, 0.9, hold: 0.3)]
     case .heartbeat:
       return [Step(level, 0.14), Step(level * 0.35, 0.16), Step(level, 0.14), Step(0, 0.5, hold: 0.6)]
-    case .steady, .battery, .music: return nil
+    case .steady, .battery, .music, .morse: return nil
     }
   }
   /// Fuller battery, brighter logo. Never fully dark, so it can't be mistaken for off.

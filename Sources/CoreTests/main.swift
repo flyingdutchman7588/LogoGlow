@@ -2,6 +2,9 @@ import Foundation
 import LogoCore
 
 var failures = 0, checks = 0
+/// The slow checks run in real time. scripts/test.sh runs each part in a process of its own.
+let part = CommandLine.arguments.dropFirst().first.flatMap(Int.init)
+func runs(_ p: Int) -> Bool { part == nil || part == p }
 func check(_ ok: Bool, _ what: String) { checks += 1; if !ok { failures += 1; print("FAIL: \(what)") } }
 func near(_ a: Double, _ b: Double, _ tol: Double, _ what: String) { check(abs(a - b) <= tol, "\(what): \(a) vs \(b)") }
 
@@ -137,7 +140,7 @@ do { let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); le
   e.run(.off); Thread.sleep(forTimeInterval: 0.1); check(!l.on, "off")
   check(e.finish(), "finish"); check(!l.on, "off survives quitting"); check(e.finish(turnOn: true) && l.on, "restore turns it on") }
 
-for (m, delay) in [(Mode.breathe, 0.7), (.breathe, 3.4), (.pulse, 0.3), (.pulse, 0.9), (.heartbeat, 0.35)] {
+for (m, delay) in [(Mode.breathe, 0.7), (.breathe, 3.4), (.pulse, 0.3), (.pulse, 0.9), (.heartbeat, 0.35)] where runs(3) {
   let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); let e = Engine(l, time: r)
   e.run(.loop(Patterns.steps(m, level: 0.8)!)); Thread.sleep(forTimeInterval: delay)
   // macOS tells us just before the display is asleep: dark within about a second
@@ -176,7 +179,7 @@ do { var c = ChargeWatch(); func plug(_ on: Bool, _ t: Double, full: Bool = fals
   c.displaySlept(lidClosed: true); plug(false, 1000); check(!c.lights, "unplugged"); plug(true, 1001); check(c.lights, "tries once more when plugged in again") }
 
 // Lid closed while charging
-for full in [false, true] {
+for full in [false, true] where runs(full ? 1 : 2) {
   let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); let e = Engine(l, time: r)
   let plan = (full ? ChargeWatch.Phase.full : .charging).plan(level: 0.8)!
   e.run(plan); Thread.sleep(forTimeInterval: 1); l.closeLid(); Thread.sleep(forTimeInterval: 0.5)
@@ -188,6 +191,31 @@ for full in [false, true] {
   check(done.wait(timeout: .now() + 2) == .success, "says when it let go"); Thread.sleep(forTimeInterval: 0.6); _ = r.now
   near(l.factor!, 0, 0.02, "dark once unplugged with the lid closed")
 }
+// Morse
+check(Morse("sos").flashes.map(\.on) == [1, 1, 1, 3, 3, 3, 1, 1, 1], "SOS"); check(Morse("sos").flashes.map(\.gap) == [1, 1, 3, 1, 1, 3, 1, 1, 3], "SOS gaps")
+check(Morse("e e").flashes.map(\.gap) == [7, 3], "word gap"); check(Morse("Paris ").flashes.reduce(0) { $0 + $1.on + $1.gap } == 46, "standard word length")
+check(Morse("  Café\n  à 5😀 ").text == "CAFE A 5" && Morse("a😀b😀").skipped == "😀", "tidies the text")
+check(Morse("").flashes.isEmpty && Morse(" 😀 ").flashes.isEmpty, "nothing to send"); check(Morse(String(repeating: "AB ", count: 90)).text.count <= 100, "length limit")
+check(Set(Morse.table.values).count == Morse.table.count && Morse.table.count == 52, "every code is different")
+/// Runs in simulated time and writes down when the logo is bright.
+final class Watcher: TimeSource { let t: FakeTime; var logo: FakeLogo?; var lit = false, since = 0.0, on = 0.0, seen: [(on: Double, gap: Double)] = []; let half: Double
+  init(_ t: FakeTime, half: Double) { self.t = t; self.half = half }
+  var now: Double { t.now }
+  func sleep(_ s: Double) { t.sleep(s); let l = logo!.factor! > half
+    if l != lit { if l { if on > 0 { seen.append((on, t.now - since)) } } else { on = t.now - since }; lit = l; since = t.now } } }
+for (text, level) in [("SOS", 1.0), ("HELLO WORLD", 0.88), ("COFFEE? 5 MIN.", 0.3), ("THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789", 0.88)] {
+  let t = FakeTime(), w = Watcher(t, half: level / 2), l = FakeLogo(t); w.logo = l; l.from = 0; l.end = 0; l.st = .blank
+  let e = Engine(l, time: w), done = DispatchSemaphore(value: 0); let m = Morse(text); var places: [Int] = []
+  e.run(.message(m, level: level, repeats: false) { if let i = $0 { places.append(i) } else { done.signal() } })
+  check(done.wait(timeout: .now() + 20) == .success, "\(text) finishes"); w.seen.append((w.on, 0))
+  check(Morse.decode(w.seen) == text, "reads \(text): \(Morse.decode(w.seen))")
+  check(places == text.enumerated().filter { $0.element != " " }.map(\.offset), "follows the letters")
+  check(zip(w.seen, m.flashes).allSatisfy { abs($0.on - $1.on * Morse.unit) < 0.1 && ($0.gap == 0 || abs($0.gap - $1.gap * Morse.unit) < 0.1) }, "\(text) timing")
+}
+do { let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); let e = Engine(l, time: r); var ended = false
+  e.run(.message(Morse("SOS"), level: 1, repeats: true) { if $0 == nil { ended = true } }); Thread.sleep(forTimeInterval: 2.2)
+  e.run(.steady(0.5)); Thread.sleep(forTimeInterval: 0.9); _ = r.now; near(l.factor!, 0.5, 0.04, "stops at once"); check(!ended, "a stopped message doesn't report an end") }
+
 // A second request right after a wake must not lose the wake
 do { let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); let e = Engine(l, time: r)
   e.run(.steady(0.5)); Thread.sleep(forTimeInterval: 0.8); e.pause(); l.sleepDisplay(true); Thread.sleep(forTimeInterval: 0.8); l.sleepDisplay(false)
@@ -198,7 +226,7 @@ do { let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); le
 final class Late: TimeSource { let r: RealFake; var late = 6; init(_ r: RealFake) { self.r = r }
   var now: Double { r.now }
   func sleep(_ s: Double) { if late > 0 { late -= 1; r.sleep(max(s, 0.07)) } else { r.sleep(s) } } }
-for target in [0.3, 0.5, 0.7] { let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); l.from = 0; l.end = 0; l.st = .blank
+for target in [0.3, 0.5, 0.7] where runs(4) { let t = FakeTime(); let r = RealFake(t); _ = r.now; let l = FakeLogo(t); l.from = 0; l.end = 0; l.st = .blank
   let e = Engine(l, time: Late(r)); e.run(.steady(target)); Thread.sleep(forTimeInterval: 1.8); _ = r.now; near(l.factor!, target, 0.03, "lands on \(target) after a late look") }
 
 print(failures == 0 ? "All \(checks) checks passed" : "\(failures) of \(checks) failed"); exit(failures == 0 ? 0 : 1)

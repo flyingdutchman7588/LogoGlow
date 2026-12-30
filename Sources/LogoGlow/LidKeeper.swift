@@ -56,7 +56,7 @@ enum Lid {
 
   private func take(_ type: String) -> IOPMAssertionID? {
     var id: IOPMAssertionID = 0
-    return IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "LogoGlow shows the charge" as CFString, &id) == kIOReturnSuccess ? id : nil
+    return IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "LogoGlow lights the logo" as CFString, &id) == kIOReturnSuccess ? id : nil
   }
   func hold() {
     if !holding { holding = true; renew()
@@ -81,7 +81,7 @@ enum Lid {
   }
   func wakeDisplay() {
     var id: IOPMAssertionID = 0
-    trace("wake display: \(IOPMAssertionDeclareUserActivity("LogoGlow shows the charge" as CFString, kIOPMUserActiveLocal, &id))")
+    trace("wake display: \(IOPMAssertionDeclareUserActivity("LogoGlow lights the logo" as CFString, kIOPMUserActiveLocal, &id))")
   }
   func release() {
     guard holding else { return }

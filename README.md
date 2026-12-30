@@ -19,7 +19,7 @@ so a macOS update could stop it working.
 
 ## Install
 
-1. Download `LogoGlow-1.1.2.zip` from the **Releases** section of this page and
+1. Download `LogoGlow-1.2.0.zip` from the **Releases** section of this page and
    open it.
 2. Drag **LogoGlow** into your **Applications** folder, then open it there.
 3. macOS will block it, because the app isn't registered with Apple. Open
@@ -33,7 +33,7 @@ so a macOS update could stop it working.
 |---|---|
 | Logo light | Turns the logo on or off |
 | Slider | Brightness |
-| Mode | Steady, Breathe, Pulse, Heartbeat, Battery (fuller is brighter) or Music |
+| Mode | Steady, Breathe, Pulse, Heartbeat, Battery (fuller is brighter), Music or Morse |
 | Breathe while charging | Breathes while charging, solid when done, whatever the mode |
 | Daily schedule | Turns the logo on and off at set times |
 | Launch at login | Opens LogoGlow when you log in |
@@ -44,6 +44,13 @@ screen is on. If you plug in with the lid already closed, macOS only allows a
 glow of about 10 seconds. The screen locks when you close the lid.
 
 **When the screen is off** with the lid open, the logo is dark. macOS does that.
+
+**Morse mode** flashes a short message (up to 100 characters: letters, numbers
+and common punctuation). Type it and click **Send**. It's slow: "SOS" takes about
+8 seconds. The menu shows the letter being sent, and the logo then goes back to
+your last mode. **Repeat** loops it for up to 10 minutes or until you click
+**Stop**. The screen stays on while it's sending. Anyone who can see the lid can
+read it, so it's silent but not secret. Don't rely on it in an emergency.
 
 **Music mode** hasn't been tested yet. macOS asks for permission to listen to
 the Mac's sound; the app only measures how loud it is and records nothing.
@@ -64,7 +71,7 @@ the one in Applications.
 Needs Apple's Command Line Tools (`xcode-select --install`).
 
 ```
-swift run CoreTests    # checks, on a simulated logo
+scripts/test.sh        # checks, on a simulated logo
 scripts/build.sh       # makes build/LogoGlow.app
 ```
 

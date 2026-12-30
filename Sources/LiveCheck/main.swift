@@ -36,6 +36,26 @@ if CommandLine.arguments.contains("watch") {
   }
   exit(0)
 }
+if let i = CommandLine.arguments.firstIndex(of: "morse"), CommandLine.arguments.count > i + 1 {
+  // Flashes a message on the real logo and reads it back from what the hardware reports.
+  // "listen" only watches, for a message sent by the app.
+  let m = Morse(CommandLine.arguments[i + 1]), listen = CommandLine.arguments.contains("listen"), level = 0.88
+  let e = Engine(logo), done = DispatchSemaphore(value: 0), half = level / 2
+  if !listen { e.run(.message(m, level: level, repeats: false) { if $0 == nil { done.signal() } }) }
+  var seen: [(on: Double, gap: Double)] = [], lit = false, since = Date(), on = 0.0, kb = 1.0; let stop = Date() + m.seconds + 6; usleep(listen ? 0 : 900_000)
+  while Date() < stop { let l = (logo.factor ?? 0) > half
+    if l != lit { let d = Date().timeIntervalSince(since); if l { if on > 0 { seen.append((on, d)) } } else { on = d }; lit = l; since = Date() }
+    if !listen, done.wait(timeout: .now()) == .success { break }; usleep(3000) }
+  seen.append((on, 0)); kb = duty("kbd-backlight")
+  var off: [Double] = []
+  for (s, f) in zip(seen, m.flashes) {
+    off.append(abs(s.on - f.on * Morse.unit)); if s.gap > 0 { off.append(abs(s.gap - f.gap * Morse.unit)) }
+  }
+  let worst = (off.max() ?? 0) * 1000, mean = off.reduce(0, +) / Double(max(1, off.count)) * 1000
+  print("sent \(m.text), read \(Morse.decode(seen)), \(seen.count) of \(m.flashes.count) flashes")
+  print(String(format: "timing off by %.0f ms at worst, %.0f ms on average, keyboard %.3f", worst, mean, kb))
+  if !listen { print("restored:", e.finish(turnOn: true)) }; exit(0)
+}
 if CommandLine.arguments.contains("breathe") {
   let e = Engine(logo); e.run(.steady(0.88)); sleep(1)
   e.run(.loop(Patterns.steps(.breathe, level: 0.88)!)); let s = Date(); var lo = 1.0, kb = 1.0, at = 0.0

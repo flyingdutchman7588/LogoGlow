@@ -80,3 +80,9 @@ paying for one or trusting someone else's.
 
 Automated tests cover effect curves, schedule, battery levels and restore
 logic against a fake logo. Real lid behaviour is checked by eye.
+
+## Morse (1.2.0)
+Type a message and send it once or on repeat. A dot is 0.3 s. Between flashes
+the logo is faint (5% of the level), not dark, because macOS can delay a rise
+from fully dark by up to half a second. Each flash is timed from when the logo
+is really lit. Messages are never saved.

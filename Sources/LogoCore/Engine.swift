@@ -5,6 +5,8 @@ public enum Plan: Sendable {
   case steady(Double)
   case loop([Step])
   case follow(max: Double, loudness: @Sendable () -> Double)
+  /// `progress` gets the place of the letter being sent, then nil once all is sent (not if replaced).
+  case message(Morse, level: Double, repeats: Bool, progress: @Sendable (Int?) -> Void)
 }
 
 /// Passes every command through and reports it, for debugging.
@@ -66,6 +68,7 @@ public final class Engine: @unchecked Sendable {
       case .loop(let steps):
         while !stale(g) { guard play(steps, g) else { return } }
       case .follow(let top, let loudness): follow(top, loudness, g)
+      case .message(let m, let level, let repeats, let progress): send(m, level, repeats, progress, g)
       }
     }
   }
@@ -99,6 +102,27 @@ public final class Engine: @unchecked Sendable {
     let end = time.now + max(seconds, 0.01)
     while time.now < end { if stale(g) { return false }; time.sleep(min(0.02, max(0.001, end - time.now))) }
     return !stale(g)
+  }
+  private func send(_ m: Morse, _ level: Double, _ repeats: Bool, _ progress: (Int?) -> Void, _ g: Int) {
+    // Faint, not dark, between flashes: macOS can hold back a rise from fully dark by half a second.
+    let dim = level * 0.05, edge = 0.08, start = time.now
+    fader.move(to: dim, over: 0.3, cancelled: { self.stale(g) })
+    guard wait(1, g) else { return }
+    repeat {
+      var last = -1
+      for f in m.flashes {
+        if f.index != last { last = f.index; progress(last) }
+        // Timed from when the logo really got there, so a late one is late but never short.
+        fader.move(to: level, over: edge, cancelled: { self.stale(g) })
+        guard wait(f.on * Morse.unit - edge, g) else { return }
+        let fell = time.now
+        fader.move(to: dim, over: edge, cancelled: { self.stale(g) })
+        guard wait(f.gap * Morse.unit - (time.now - fell), g) else { return }
+      }
+      // A clear end: longer than the pause between words.
+      guard wait(6 * Morse.unit, g) else { return }
+    } while repeats && time.now - start < 600
+    progress(nil)
   }
   private func follow(_ top: Double, _ loudness: () -> Double, _ g: Int) {
     while !stale(g) {
